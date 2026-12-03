@@ -1,5 +1,8 @@
 
   :root{
+    /* IMAGES: change these two file names to your own pictures (upload them next to index.html) */
+    --page-bg: url("background.jpg");
+    --banner-bg: url("banner.jpg");
     --sky:#6fb8f5; --deep:#2f6fdb; --ice:#e8f6ff; --aqua:#7fe3f0;
     --lime:#b8f27a; --ink:#1c3f8c; --line:#8ec5f5;
   }
@@ -9,6 +12,7 @@
     min-height:100vh; padding:24px 12px 60px;
     font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif; color:var(--ink);
     background:
+      var(--page-bg) center / cover no-repeat,
       radial-gradient(circle at 15% 20%, #fff8 0 6%, transparent 7%),
       radial-gradient(circle at 80% 30%, #fff6 0 9%, transparent 10%),
       radial-gradient(circle at 60% 85%, #fff5 0 5%, transparent 6%),
@@ -65,6 +69,7 @@
   header{
     padding:30px 20px; text-align:center; color:#fff; position:relative; overflow:hidden;
     background:
+      var(--banner-bg) center / cover no-repeat,
       radial-gradient(ellipse at 20% 120%, #b8f27a99 0 30%, transparent 31%),
       radial-gradient(circle at 85% 20%, #fff7 0 12%, transparent 13%),
       linear-gradient(#5db2ff,#2f6fdb);
