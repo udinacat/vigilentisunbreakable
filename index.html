@@ -98,16 +98,10 @@
   if (fwd) fwd.addEventListener('click', function (e) { e.preventDefault(); history.forward(); });
 })();
 </script>
+<script src="config.js"></script>
 <script type="module">
-/* ====== PASTE YOUR FIREBASE CONFIG HERE (see setup steps) ====== */
-const firebaseConfig = {
-  apiKey: "AIzaSyDASaUffX7gsJe0GAizD3SGR1b2-PfkKmQ",
-  authDomain: "vigilent-b8523.firebaseapp.com",
-  databaseURL: "https://vigilent-b8523-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "vigilent-b8523",
-  appId: "1:39140523856:web:4a309d8e54f0c1ae477655"
-};
-/* =============================================================== */
+/* Firebase settings live in config.js */
+const firebaseConfig = window.firebaseConfig || { apiKey: "YOUR_API_KEY" };  // filled in by config.js
 
 const COLORS = ["#ff3b30","#ff6a00","#ff9500","#ffc400","#ffee32","#b6e03a","#4cd964","#1fc99a","#22d3ee","#2f9bff","#3b5bff","#8a4dff","#e24ad8"];
 const IDS = COLORS.map((_, i) => "c" + i), MAX = 2;
@@ -161,16 +155,26 @@ async function pick(id) {
   try {
     try { await fb.remove(fb.ref(db, "users/" + uid)); } catch {}      // clear any leftover claim
     await fb.set(fb.ref(db, "users/" + uid), id);                     // "my one color"
-    let ok = false;
+    let ok = false, last = null;
     for (const slot of ["a", "b"]) {                                  // each color has 2 spots
-      try { await fb.set(fb.ref(db, "colors/" + id + "/" + slot), uid); ok = true; break; } catch {}
+      try { await fb.set(fb.ref(db, "colors/" + id + "/" + slot), uid); ok = true; break; } catch (e) { last = e; }
     }
-    if (!ok) { await fb.remove(fb.ref(db, "users/" + uid)); statusEl.textContent = "That color just filled up. Try another!"; }
-  } catch { statusEl.textContent = "Couldn't claim that color. Try again."; }
+    if (!ok) {
+      try { await fb.remove(fb.ref(db, "users/" + uid)); } catch {}
+      const full = Object.keys(taken[id] || {}).length >= MAX;
+      statusEl.textContent = full ? "That color just filled up. Try another!"
+        : "Couldn't take that color (" + ((last && (last.code || last.message)) || "unknown") + ").";
+      console.error(last);
+    }
+  } catch (e) { console.error(e); statusEl.textContent = "Couldn't claim that color (" + (e.code || e.message) + ")."; }
 }
 releaseBtn.onclick = async () => {
   if (!myColor) return; const c = myColor;
+  if (!confirm("Giving up your color will also erase the drawings you shared. Continue?")) return;
   try {
+    const mine = await fb.get(fb.query(fb.ref(db, "strokes"), fb.orderByChild("u"), fb.equalTo(uid)));
+    const gone = {}; mine.forEach(ch => { gone[ch.key] = null; });
+    if (Object.keys(gone).length) await fb.update(fb.ref(db, "strokes"), gone);
     for (const slot of ["a", "b"]) if (taken[c] && taken[c][slot] === uid) await fb.remove(fb.ref(db, "colors/" + c + "/" + slot));
     await fb.remove(fb.ref(db, "users/" + uid));
   } catch (e) { console.error(e); }
@@ -202,7 +206,7 @@ checkBtn.onclick = async () => {
   if (!pending.length) return;
   if (!online) { published.push(...pending); pending = []; redoStack = []; redraw(); ui(); return; }
   const batch = {};
-  pending.forEach(s => { batch[fb.push(fb.ref(db, "strokes")).key] = { c: s.c, p: s.p, w: s.w }; });
+  pending.forEach(s => { batch[fb.push(fb.ref(db, "strokes")).key] = { c: s.c, p: s.p, w: s.w, u: uid }; });
   try { await fb.update(fb.ref(db, "strokes"), batch); pending = []; redoStack = []; redraw(); ui(); }
   catch { statusEl.textContent = "Couldn't share. Check your connection and try again."; }
 };
@@ -214,7 +218,8 @@ if (!firebaseConfig.apiKey.startsWith("YOUR_")) {
     const base = "https://www.gstatic.com/firebasejs/10.12.2/";
     const [app, auth, rtdb] = await Promise.all([import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-database.js")]);
     const a = app.initializeApp(firebaseConfig); db = rtdb.getDatabase(a);
-    fb = { ref: rtdb.ref, push: rtdb.push, set: rtdb.set, remove: rtdb.remove, update: rtdb.update };
+    fb = { ref: rtdb.ref, push: rtdb.push, set: rtdb.set, remove: rtdb.remove, update: rtdb.update,
+            get: rtdb.get, query: rtdb.query, orderByChild: rtdb.orderByChild, equalTo: rtdb.equalTo };
     uid = (await auth.signInAnonymously(auth.getAuth(a))).user.uid; online = true;
     rtdb.onValue(rtdb.ref(db, "colors"), s => {
       taken = s.val() || {}; const had = myColor;
@@ -222,9 +227,14 @@ if (!firebaseConfig.apiKey.startsWith("YOUR_")) {
       if (had && !myColor && pending.length) { pending = []; redoStack = []; redraw(); }
       ui();
     });
-    rtdb.onChildAdded(rtdb.query(rtdb.ref(db, "strokes"), rtdb.limitToLast(500)), s => {
+    const feed = rtdb.query(rtdb.ref(db, "strokes"), rtdb.limitToLast(500));
+    rtdb.onChildAdded(feed, s => {
       const v = s.val(), i = IDS.indexOf(v.c);
-      if (i > -1 && Array.isArray(v.p)) { const w = Math.min(30, Math.max(1, +v.w || 4)); published.push({ col: COLORS[i], p: v.p, w }); drawSeg(COLORS[i], v.p, w); }
+      if (i > -1 && Array.isArray(v.p)) { const w = Math.min(30, Math.max(1, +v.w || 4)); published.push({ key: s.key, col: COLORS[i], p: v.p, w }); drawSeg(COLORS[i], v.p, w); }
+    });
+    rtdb.onChildRemoved(feed, s => {
+      const k = published.findIndex(x => x.key === s.key);
+      if (k > -1) { published.splice(k, 1); redraw(); }
     });
   } catch (err) { console.error(err); statusEl.textContent = "Couldn't connect. Check your Firebase setup."; }
 }
