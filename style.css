@@ -1,8 +1,8 @@
 
   :root{
     /* IMAGES: change these two file names to your own pictures (upload them next to index.html) */
-    --page-bg: url("background.jpg");
-    --banner-bg: url("banner.jpg");
+    --page-bg: url("https://media1.tenor.com/m/fyBy2yxqTr8AAAAd/frutiger-aero.gif");
+    --banner-bg: url("https://i.pinimg.com/736x/ff/0d/b6/ff0db616634ac53512014b60e54be078.jpg");
     --sky:#6fb8f5; --deep:#2f6fdb; --ice:#e8f6ff; --aqua:#7fe3f0;
     --lime:#b8f27a; --ink:#1c3f8c; --line:#8ec5f5;
   }
