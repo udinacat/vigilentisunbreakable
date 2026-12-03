@@ -1,4 +1,5 @@
-:root{
+
+  :root{
     --sky:#6fb8f5; --deep:#2f6fdb; --ice:#e8f6ff; --aqua:#7fe3f0;
     --lime:#b8f27a; --ink:#1c3f8c; --line:#8ec5f5;
   }
@@ -143,7 +144,14 @@
     .profile{flex-direction:column; align-items:center}
     .bubble::before{left:calc(50% - 10px); top:-11px; transform:rotate(135deg)}
     .bubble{max-width:100%}
-    .go{display:none}
+    .toolbar .go{display:none}
+    .palette{grid-template-columns:repeat(7,1fr); gap:10px}
+    .sw{font-size:18px}
+    .padbar{flex-direction:column; align-items:stretch; text-align:center}
+    .tools{justify-content:center}
+    .pbtn{height:44px; flex:1}
+    .padbar .go{height:44px; font-size:14px}
+    .brush input{height:30px}
   }
 
   /* brush size */
